@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>การสร้างเซลล์ไข่ (Oogenesis) — สื่อจำลองสำหรับ ม.ปลาย</title>
+<style>
+  :root{
+    --bg:#150f1f;
+    --panel:#231a35;
+    --panel2:#2d2147;
+    --line:#3d2f5a;
+    --text:#f5ecfb;
+    --muted:#c6b3dc;
+    --accent:#ff6b9d;       /* ชมพู */
+    --accent2:#ffb454;      /* ทอง */
+    --accent3:#b07cff;      /* ม่วงอ่อน */
+    --good:#3ddc97;
+    --warn:#ffb454;
+    --bad:#ff6b6b;
+    --chromA:#ef476f;
+    --chroma:#ff9e64;
+    --chromB:#118ab2;
+    --chromb:#4cc9f0;
+    --follicle:#ffd6e7;
+    --antrum:#7fc6ff;
+    --corpus:#ffb454;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:"Segoe UI","Sarabun","Noto Sans Thai",system-ui,sans-serif;
+    background:radial-gradient(1200px 600px at 30% -10%,#3a1e4a 0%,var(--bg) 60%);
+    color:var(--text);
+    line-height:1.6;
+    min-height:100vh;
+  }
+  header{
+    padding:26px 20px 14px;
+    text-align:center;
+    border-bottom:1px solid var(--line);
+  }
+  header h1{
+    margin:0 0 4px;
+    font-size:clamp(20px,3.4vw,30px);
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  header p{margin:0;color:var(--muted);font-size:14px}
+
+  .wrap{max-width:1100px;margin:0 auto;padding:16px}
+
+  .tabs{
+    display:flex;flex-wrap:wrap;gap:8px;justify-content:center;
+    margin:18px 0;
+  }
+  .tab{
+    background:var(--panel);border:1px solid var(--line);color:var(--muted);
+    padding:10px 16px;border-radius:999px;cursor:pointer;font-size:14px;
+    transition:.2s;white-space:nowrap;
+  }
+  .tab:hover{border-color:var(--accent)}
+  .tab.active{
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    color:#1d0a18;font-weight:700;border-color:transparent;
+  }
+
+  .view{display:none;animation:fade .35s ease}
+  .view.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    padding:18px;margin-bottom:16px;
+  }
+  .grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+  @media(max-width:820px){.grid2{grid-template-columns:1fr}}
+
+  h2.section{font-size:18px;margin:0 0 10px;color:var(--accent)}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+  button.btn{
+    background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    padding:9px 14px;border-radius:10px;cursor:pointer;font-size:14px;transition:.15s;
+  }
+  button.btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+  button.btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#1d0a18;font-weight:700;border:none}
+  button.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+
+  .info{
+    background:var(--panel2);border-left:4px solid var(--accent);
+    border-radius:10px;padding:12px 14px;
+  }
+  .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;margin-right:6px}
+  .badge.dip{background:#3e2a5e;color:#d7c4ff}
+  .badge.hap{background:#5e2a45;color:#ffc4d7}
+  .badge.arr{background:#5e4423;color:#ffd99e}
+
+  /* ladder */
+  .ladder{display:flex;flex-direction:column;gap:6px}
+  .rung{
+    display:flex;align-items:center;gap:14px;
+    padding:10px;border-radius:12px;
+    opacity:.25;transform:translateY(6px) scale(.98);
+    transition:.5s cubic-bezier(.2,.8,.2,1);
+    border:1px dashed transparent;
+  }
+  .rung.on{opacity:1;transform:none;background:rgba(255,107,157,.06);border-color:var(--line)}
+  .rung.current{border:1px solid var(--accent);box-shadow:0 0 0 2px rgba(255,107,157,.18)}
+  .rung .label{flex:1;min-width:140px}
+  .rung .label b{display:block;font-size:15px}
+  .rung .label span{font-size:12px;color:var(--muted)}
+  .cells{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .cell-anim{animation:pop .5s ease}
+  @keyframes pop{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
+
+  .stepNote{font-size:12px;color:var(--warn);font-weight:600}
+  .arrow{color:var(--muted);font-size:18px;align-self:center}
+
+  /* ovary */
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:13px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:14px;height:14px;border-radius:50%;display:inline-block}
+  .ov-cell{cursor:pointer;transition:.2s}
+  .ov-cell:hover{filter:brightness(1.25)}
+
+  /* egg structure */
+  .struct-row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  .part{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;flex:1;min-width:160px}
+  .part h4{margin:0 0 4px;color:var(--accent)}
+  .part p{margin:0;font-size:13px;color:var(--muted)}
+
+  /* hormone & cycle */
+  .horm-node{fill:var(--panel2);stroke:var(--line)}
+  .horm-label{fill:var(--text);font-size:13px;font-weight:600}
+  .horm-sub{fill:var(--muted);font-size:11px}
+
+  .cycle-slider{width:100%;accent-color:var(--accent);margin-top:6px}
+  .day-pill{
+    display:inline-block;padding:4px 12px;border-radius:999px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    color:#1d0a18;font-weight:700;font-size:13px;
+  }
+  .phase-pill{
+    display:inline-block;padding:3px 10px;border-radius:999px;
+    font-size:12px;font-weight:700;margin-left:6px;
+  }
+
+  /* quiz */
+  .q{margin-bottom:16px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+  .q .opts{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .opt{padding:9px 12px;border:1px solid var(--line);border-radius:9px;cursor:pointer;transition:.15s}
+  .opt:hover{border-color:var(--accent)}
+  .opt.correct{background:rgba(61,220,151,.18);border-color:var(--good)}
+  .opt.wrong{background:rgba(255,107,107,.18);border-color:var(--bad)}
+  .explain{margin-top:8px;font-size:13px;color:var(--good);display:none}
+  .explain.show{display:block}
+
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+  a{color:var(--accent)}
+
+  /* fertilization stage display */
+  .fert-stage{
+    background:var(--panel2);border:1px solid var(--line);
+    border-radius:12px;padding:14px;margin-top:10px;
+  }
+  .fert-stage h4{margin:0 0 6px;color:var(--accent2);font-size:15px}
+  .fert-stage p{margin:0;font-size:13px;color:var(--muted)}
+  .step-dots{display:flex;gap:6px;justify-content:center;margin:10px 0}
+  .step-dot{
+    width:10px;height:10px;border-radius:50%;
+    background:var(--line);transition:.25s;
+  }
+  .step-dot.on{background:var(--accent);transform:scale(1.3)}
+
+  /* comparison table */
+  .cmp-table{
+    width:100%;border-collapse:separate;border-spacing:0;
+    font-size:13px;margin-top:8px;
+  }
+  .cmp-table th,.cmp-table td{
+    padding:10px 12px;text-align:left;
+    border-bottom:1px solid var(--line);vertical-align:top;
+  }
+  .cmp-table thead th{
+    background:var(--panel2);font-size:14px;
+    color:var(--text);position:sticky;top:0;
+  }
+  .cmp-table th.cat{color:var(--muted);font-weight:600;width:25%}
+  .cmp-table th.sperm{color:#4cc9f0}
+  .cmp-table th.egg{color:var(--accent)}
+  .cmp-table tr:hover td{background:rgba(255,107,157,.04)}
+  .cmp-table td.cat{font-weight:700;color:var(--muted)}
+  .cmp-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+  @media(max-width:700px){.cmp-cards{grid-template-columns:1fr}}
+  .cmp-card{border-radius:12px;padding:14px;border:1px solid var(--line)}
+  .cmp-card.sperm{background:linear-gradient(135deg,rgba(76,201,240,.12),rgba(123,97,255,.08))}
+  .cmp-card.egg{background:linear-gradient(135deg,rgba(255,107,157,.12),rgba(255,180,84,.08))}
+  .cmp-card h3{margin:0 0 6px;font-size:16px}
+  .cmp-card .num{font-size:28px;font-weight:800;display:block;margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>การสร้างเซลล์ไข่ในรังไข่ • Oogenesis &amp; Ovulation</h1>
+  <p>สื่อจำลองแบบโต้ตอบ สำหรับนักเรียน ม.ปลาย สายวิทย์–คณิต</p>
+</header>
+
+<div class="wrap">
+  <div class="tabs">
+    <div class="tab active" data-v="ovary">🔬 รังไข่และฟอลลิเคิล</div>
+    <div class="tab" data-v="process">🧬 กระบวนการสร้างเซลล์ไข่</div>
+    <div class="tab" data-v="egg">🥚 โครงสร้างเซลล์ไข่</div>
+    <div class="tab" data-v="cycle">📅 รอบประจำเดือน &amp; การตกไข่</div>
+    <div class="tab" data-v="fert">🤝 การปฏิสนธิ</div>
+    <div class="tab" data-v="compare">⚖️ เปรียบเทียบกับอสุจิ</div>
+    <div class="tab" data-v="quiz">📝 แบบทดสอบ</div>
+  </div>
+
+  <!-- ============ TAB 1: OVARY ============ -->
+  <section class="view active" id="ovary">
+    <div class="grid2">
+      <div class="card">
+        <h2 class="section">ภาคตัดขวางของรังไข่ (Ovary cross-section)</h2>
+        <p class="small muted">คลิกที่ฟอลลิเคิลแต่ละระยะเพื่อดูรายละเอียด — ฟอลลิเคิลค่อย ๆ เจริญจากขนาดเล็ก (primordial) จนใหญ่และพร้อมตกไข่ (Graafian) แล้วเปลี่ยนเป็น <b>corpus luteum</b> หลังการตกไข่</p>
+        <svg viewBox="0 0 440 420" width="100%" style="max-height:460px">
+          <!-- background -->
+          <rect x="0" y="0" width="440" height="420" fill="#1a1226" rx="14"/>
+          <!-- ovary outline -->
+          <ellipse cx="220" cy="210" rx="195" ry="170" fill="#2a1c40" stroke="#5d3a7a" stroke-width="2"/>
+          <ellipse cx="220" cy="210" rx="178" ry="155" fill="none" stroke="#3d2659" stroke-width="1" stroke-dasharray="4 4"/>
+          <text x="220" y="60" text-anchor="middle" fill="#c6b3dc" font-size="11" font-weight="600">เปลือกรังไข่ (Cortex)</text>
+          <ellipse cx="220" cy="220" rx="55" ry="40" fill="#2d2147" stroke="#3d2659"/>
+          <text x="220" y="223" text-anchor="middle" fill="#9d80c4" font-size="11">เมดัลลา</text>
+
+          <!-- primordial follicles (tiny dots) -->
+          <g class="ov-cell" data-info="primordial">
+            <circle cx="80" cy="120" r="5" fill="#ffd6e7"/>
+            <circle cx="80" cy="120" r="2" fill="#7a3b5c"/>
+          </g>
+          <g class="ov-cell" data-info="primordial">
+            <circle cx="105" cy="90" r="5" fill="#ffd6e7"/>
+            <circle cx="105" cy="90" r="2" fill="#7a3b5c"/>
+          </g>
+          <g class="ov-cell" data-info="primordial">
+            <circle cx="65" cy="160" r="5" fill="#ffd6e7"/>
+            <circle cx="65" cy="160" r="2" fill="#7a3b5c"/>
+          </g>
+          <g class="ov-cell" data-info="primordial">
+            <circle cx="130" cy="75" r="5" fill="#ffd6e7"/>
+            <circle cx="130" cy="75" r="2" fill="#7a3b5c"/>
+          </g>
+
+          <!-- primary follicle -->
+          <g class="ov-cell" data-info="primary" transform="translate(95,260)">
+            <circle r="14" fill="#ffd6e7" stroke="#ff6b9d" stroke-width="1.5"/>
+            <circle r="6" fill="#ef476f"/>
+            <circle r="2" fill="#fff"/>
+          </g>
+
+          <!-- secondary follicle -->
+          <g class="ov-cell" data-info="secondary" transform="translate(140,330)">
+            <circle r="22" fill="#ffd6e7" stroke="#ff6b9d" stroke-width="1.5"/>
+            <circle r="15" fill="none" stroke="#b07cff" stroke-width="1.5" stroke-dasharray="2 2"/>
+            <circle r="7" fill="#ef476f"/>
+            <circle r="2.4" fill="#fff"/>
+          </g>
+
+          <!-- tertiary/antral follicle -->
+          <g class="ov-cell" data-info="antral" transform="translate(230,340)">
+            <circle r="32" fill="#ffd6e7" stroke="#ff6b9d" stroke-width="1.5"/>
+            <circle r="22" fill="#7fc6ff" opacity=".7"/>
+            <circle cx="-6" cy="-6" r="9" fill="#ef476f"/>
+            <circle cx="-6" cy="-6" r="3" fill="#fff"/>
+            <text y="22" text-anchor="middle" fill="#1d0a18" font-size="9" font-weight="700">antrum</text>
+          </g>
+
+          <!-- Graafian follicle (largest) -->
+          <g class="ov-cell" data-info="graafian" transform="translate(345,235)">
+            <circle r="48" fill="#ffd6e7" stroke="#ff6b9d" stroke-width="2"/>
+            <circle r="36" fill="#7fc6ff" opacity=".75"/>
+            <circle cx="-18" cy="-14" r="13" fill="#ef476f"/>
+            <circle cx="-18" cy="-14" r="9" fill="#ff9e64"/>
+            <circle cx="-18" cy="-14" r="3.5" fill="#fff"/>
+            <text x="0" y="40" text-anchor="middle" fill="#1d0a18" font-size="10" font-weight="700">Graafian</text>
+          </g>
+
+          <!-- ovulation (egg leaving) -->
+          <g class="ov-cell" data-info="ovulation" transform="translate(395,140)">
+            <circle r="14" fill="#ff9e64" stroke="#ffb454" stroke-width="2"/>
+            <circle r="9" fill="#ef476f"/>
+            <circle r="3" fill="#fff"/>
+            <!-- burst sparkles -->
+            <line x1="-20" y1="-20" x2="-10" y2="-10" stroke="#ffb454" stroke-width="2"/>
+            <line x1="20" y1="-20" x2="10" y2="-10" stroke="#ffb454" stroke-width="2"/>
+            <line x1="-20" y1="20" x2="-10" y2="10" stroke="#ffb454" stroke-width="2"/>
+            <line x1="20" y1="20" x2="10" y2="10" stroke="#ffb454" stroke-width="2"/>
+            <text x="0" y="32" text-anchor="middle" fill="#ffb454" font-size="10" font-weight="700">ตกไข่!</text>
+          </g>
+
+          <!-- corpus luteum -->
+          <g class="ov-cell" data-info="corpus" transform="translate(310,360)">
+            <path d="M-30,-20 Q-35,5 -20,25 Q5,35 25,20 Q35,-5 20,-25 Q-5,-35 -30,-20 Z" fill="#ffb454" stroke="#ff8c42" stroke-width="2"/>
+            <circle cx="-8" cy="-5" r="4" fill="#ff6b35"/>
+            <circle cx="10" cy="8" r="4" fill="#ff6b35"/>
+            <circle cx="-5" cy="12" r="3" fill="#ff6b35"/>
+            <text x="0" y="48" text-anchor="middle" fill="#ffb454" font-size="10" font-weight="700">Corpus luteum</text>
+          </g>
+
+          <!-- corpus albicans -->
+          <g class="ov-cell" data-info="albicans" transform="translate(170,130)">
+            <circle r="15" fill="#5d4a6d" stroke="#7a6a8d" stroke-width="1.5"/>
+            <text y="3" text-anchor="middle" fill="#c6b3dc" font-size="9" font-weight="700">scar</text>
+          </g>
+
+          <!-- arrow flow showing progression -->
+          <defs>
+            <marker id="ovarr" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#ff6b9d"/>
+            </marker>
+          </defs>
+          <path d="M100 130 Q90 200 95 250" stroke="#ff6b9d" stroke-width="1.5" fill="none" stroke-dasharray="3 3" marker-end="url(#ovarr)" opacity=".5"/>
+          <path d="M115 280 Q125 310 135 320" stroke="#ff6b9d" stroke-width="1.5" fill="none" stroke-dasharray="3 3" marker-end="url(#ovarr)" opacity=".5"/>
+          <path d="M170 335 Q200 340 205 340" stroke="#ff6b9d" stroke-width="1.5" fill="none" stroke-dasharray="3 3" marker-end="url(#ovarr)" opacity=".5"/>
+          <path d="M270 320 Q310 290 320 260" stroke="#ff6b9d" stroke-width="1.5" fill="none" stroke-dasharray="3 3" marker-end="url(#ovarr)" opacity=".5"/>
+          <path d="M380 200 Q395 170 395 155" stroke="#ffb454" stroke-width="1.8" fill="none" stroke-dasharray="3 3" marker-end="url(#ovarr)"/>
+        </svg>
+        <div class="legend">
+          <span><i class="dot" style="background:#ffd6e7;border:1px solid #ff6b9d"></i>ฟอลลิเคิล</span>
+          <span><i class="dot" style="background:#7fc6ff"></i>antrum (ของเหลว)</span>
+          <span><i class="dot" style="background:#ef476f"></i>โอโอไซต์</span>
+          <span><i class="dot" style="background:#ffb454"></i>Corpus luteum</span>
+          <span><i class="dot" style="background:#5d4a6d"></i>Corpus albicans (รอยแผล)</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2 class="section">รายละเอียด</h2>
+        <div class="info" id="ovaryInfo">
+          <b>👆 คลิกที่ฟอลลิเคิลในภาพ</b>
+          <p class="small muted" style="margin:6px 0 0">รังไข่มีฟอลลิเคิลหลายระยะอยู่พร้อม ๆ กัน ในแต่ละรอบเดือนจะมีเพียง <b>1 ฟอลลิเคิล</b> ที่เจริญเต็มที่และปล่อยเซลล์ไข่ออกมา (ตกไข่) ส่วนฟอลลิเคิลอื่น ๆ ที่เริ่มเจริญพร้อมกันจะ <b>ฝ่อ</b> (atresia)</p>
+        </div>
+        <div class="card" style="margin-top:12px;background:var(--panel2)">
+          <b class="small">💡 รู้หรือไม่?</b>
+          <p class="small muted" style="margin:6px 0 0">ทารกหญิงแรกเกิดมีโอโอไซต์ระยะแรกประมาณ <b>1–2 ล้าน</b>เซลล์ พอถึงวัยเจริญพันธุ์เหลือราว <b>400,000</b> เซลล์ และตลอดชีวิตจะตกไข่จริงเพียง <b>~400</b> ครั้งเท่านั้น</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 2: PROCESS ============ -->
+  <section class="view" id="process">
+    <div class="grid2">
+      <div class="card">
+        <h2 class="section">ลำดับการสร้างเซลล์ไข่ (จาก 1 เซลล์ → ovum 1 ใบ + polar body 3 ตัว)</h2>
+        <div class="ladder" id="ladder"></div>
+        <div class="controls">
+          <button class="btn primary" id="nextStep">⏭ ขั้นถัดไป</button>
+          <button class="btn" id="autoBtn">▶ เล่นอัตโนมัติ</button>
+          <button class="btn" id="resetStep">🔄 เริ่มใหม่</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2 class="section">สิ่งที่เกิดขึ้น</h2>
+        <div class="info" id="stepInfo"></div>
+        <div class="card" style="margin-top:12px;background:var(--panel2)">
+          <b class="small">🧬 สัญลักษณ์โครโมโซม (ตัวอย่างใช้ 2n = 4)</b>
+          <p class="small muted" style="margin:6px 0 0">แต่ละสีคือโครโมโซมต่างคู่กัน • สีอ่อน/เข้มของคู่เดียวกัน = โครโมโซมคู่เหมือน (homologous) • รูป X = โครโมโซมจำลองตัวแล้ว (2 โครมาทิด)</p>
+          <p class="small muted" style="margin:6px 0 0"><b>การแบ่งไซโตพลาซึมไม่เท่ากัน:</b> เซลล์ใหญ่ได้ไซโตพลาซึมเกือบทั้งหมด → กลายเป็นเซลล์ไข่ • เซลล์เล็ก = <b>polar body</b> ที่จะสลายไป</p>
+          <p class="small muted" style="margin:6px 0 0">หมายเหตุ: เซลล์ร่างกายมนุษย์จริงมี <b>2n = 46</b> ไข่มี <b>n = 23</b></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 3: EGG STRUCTURE ============ -->
+  <section class="view" id="egg">
+    <div class="card">
+      <h2 class="section">โครงสร้างของเซลล์ไข่ที่พร้อมผสมพันธุ์ (Secondary oocyte ขณะตกไข่)</h2>
+      <svg viewBox="0 0 600 360" width="100%" style="max-height:380px">
+        <!-- corona radiata (outermost cells) -->
+        <g id="corona"></g>
+        <!-- zona pellucida -->
+        <circle cx="300" cy="180" r="125" fill="none" stroke="#b07cff" stroke-width="10" opacity=".55"/>
+        <circle cx="300" cy="180" r="125" fill="none" stroke="#b07cff" stroke-width="2"/>
+        <!-- plasma membrane -->
+        <circle cx="300" cy="180" r="115" fill="#ffe1ec" stroke="#ff6b9d" stroke-width="2"/>
+        <!-- cytoplasm/cortical granules -->
+        <g id="granules"></g>
+        <!-- nucleus -->
+        <circle cx="305" cy="165" r="38" fill="#b07cff" opacity=".25" stroke="#b07cff" stroke-width="1.5"/>
+        <circle cx="305" cy="165" r="20" fill="#7b3fce"/>
+        <text x="305" y="170" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">นิวเคลียส</text>
+        <text x="305" y="200" text-anchor="middle" fill="#7b3fce" font-size="10">(n = 23)</text>
+        <!-- first polar body inside zona -->
+        <circle cx="240" cy="100" r="14" fill="#ef476f" opacity=".85"/>
+        <circle cx="240" cy="100" r="9" fill="#7a1d3b"/>
+        <text x="240" y="78" text-anchor="middle" fill="#ef476f" font-size="11" font-weight="700">1st polar body</text>
+
+        <!-- labels -->
+        <line x1="425" y1="180" x2="475" y2="180" stroke="#b07cff"/>
+        <text x="480" y="178" fill="#b07cff" font-size="13" font-weight="700">Zona pellucida</text>
+        <text x="480" y="194" fill="#b07cff" font-size="10">ชั้นไกลโคโปรตีน</text>
+
+        <line x1="170" y1="180" x2="120" y2="180" stroke="#ff6b9d"/>
+        <text x="20" y="178" fill="#ff6b9d" font-size="13" font-weight="700">Corona radiata</text>
+        <text x="20" y="194" fill="#ff6b9d" font-size="10">เซลล์ฟอลลิเคิล</text>
+
+        <line x1="300" y1="295" x2="300" y2="335" stroke="#ffb454"/>
+        <text x="300" y="350" text-anchor="middle" fill="#ffb454" font-size="13" font-weight="700">ไซโทพลาซึม + cortical granules</text>
+      </svg>
+      <div class="struct-row" style="margin-top:10px">
+        <div class="part"><h4>นิวเคลียส</h4><p>บรรจุสารพันธุกรรม <b>n = 23 โครโมโซม</b> ขณะตกไข่ <b>หยุดที่ metaphase II</b> รอจนกว่าจะถูกอสุจิผสมจึงจะแบ่งเสร็จ</p></div>
+        <div class="part"><h4>Zona pellucida</h4><p>ชั้นไกลโคโปรตีนที่อสุจิต้องเจาะผ่าน มีโปรตีน <b>ZP3</b> ที่จับกับอสุจิเฉพาะสปีชีส์ และป้องกัน <b>การผสมจากอสุจิหลายตัว</b> (polyspermy)</p></div>
+        <div class="part"><h4>Corona radiata</h4><p>ชั้นของ <b>เซลล์ฟอลลิเคิล (granulosa cells)</b> ที่ติดมากับไข่หลังตกไข่ ทำหน้าที่ปกป้องและช่วยเลี้ยงไข่</p></div>
+        <div class="part"><h4>Cortical granules</h4><p>เม็ดเล็ก ๆ ใต้เยื่อหุ้มเซลล์ เมื่อมีอสุจิเจาะเข้าได้ 1 ตัว เม็ดเหล่านี้จะปล่อยเอนไซม์ทำให้ zona pellucida แข็งขึ้น <b>กันอสุจิตัวอื่น</b></p></div>
+        <div class="part"><h4>Polar body</h4><p>เซลล์เล็ก ๆ ที่ได้จากการ <b>แบ่งไซโตพลาซึมไม่เท่ากัน</b> ไม่ทำหน้าที่ ไม่นานก็จะสลายไป</p></div>
+        <div class="part"><h4>ขนาด</h4><p>เซลล์ไข่มนุษย์มีเส้นผ่านศูนย์กลางราว <b>100–120 µm</b> เป็น <b>เซลล์ที่ใหญ่ที่สุด</b> ในร่างกายและมองเห็นได้ด้วยตาเปล่า</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 4: CYCLE & HORMONE ============ -->
+  <section class="view" id="cycle">
+    <div class="card">
+      <h2 class="section">รอบประจำเดือน — ปรับความยาวรอบและฝึกนับวันตกไข่</h2>
+
+      <!-- cycle length adjust -->
+      <div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <label class="small" style="display:flex;align-items:center;gap:8px">
+            <b>ความยาวรอบเดือน:</b>
+            <input type="number" id="cycleLen" min="21" max="40" value="28" style="width:64px;padding:5px 8px;border-radius:8px;background:var(--panel);border:1px solid var(--line);color:var(--text);font-weight:700;text-align:center">
+            วัน
+          </label>
+          <button class="btn" data-clen="21" style="padding:5px 12px;font-size:12px">21</button>
+          <button class="btn" data-clen="28" style="padding:5px 12px;font-size:12px">28</button>
+          <button class="btn" data-clen="32" style="padding:5px 12px;font-size:12px">32</button>
+          <button class="btn" data-clen="35" style="padding:5px 12px;font-size:12px">35</button>
+        </div>
+        <div class="small" style="margin-top:8px;color:var(--muted)">
+          📐 <b>สูตรนับวันตกไข่:</b>  <span style="color:var(--accent2);font-weight:700">วันตกไข่ ≈ ความยาวรอบ − 14</span>
+          (ระยะ luteal คงที่ ~14 วัน ระยะ follicular ยืดหดได้)
+        </div>
+        <div class="small" style="margin-top:6px">
+          ➡️ ในรอบ <b id="curLenLbl">28</b> วัน: ไข่ตกประมาณวันที่ <span class="day-pill" style="padding:2px 10px"><b id="ovulDayLbl">14</b></span>
+          • ระยะมีโอกาสตั้งครรภ์: วันที่ <b id="fertWin">9–15</b>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <span class="day-pill">วันที่ <span id="dayNum">1</span></span>
+        <span class="phase-pill" id="phasePill">—</span>
+        <span class="muted small" id="dayDesc">—</span>
+      </div>
+      <input type="range" min="1" max="28" value="1" class="cycle-slider" id="daySlider">
+      <div class="controls">
+        <button class="btn primary" id="cyclePlay">▶ เล่นทั้งรอบ</button>
+        <button class="btn" id="cycleReset">🔄 กลับวันที่ 1</button>
+        <button class="btn" id="jumpOvul">🥚 ไปวันตกไข่</button>
+      </div>
+
+      <svg viewBox="0 0 720 360" width="100%" style="max-height:400px;margin-top:10px">
+        <g id="cyclePhases"></g>
+        <!-- axes -->
+        <line x1="40" y1="320" x2="660" y2="320" stroke="#5d3a7a"/>
+        <line x1="40" y1="60" x2="40" y2="320" stroke="#5d3a7a"/>
+        <text x="350" y="350" text-anchor="middle" fill="#c6b3dc" font-size="11">วันที่ของรอบเดือน (Day)</text>
+        <g id="cycleMarkers"></g>
+
+        <path id="curveFSH" d="" fill="none" stroke="#4cc9f0" stroke-width="2.5"/>
+        <path id="curveLH" d="" fill="none" stroke="#ff6b9d" stroke-width="2.5"/>
+        <path id="curveE" d="" fill="none" stroke="#3ddc97" stroke-width="2.5"/>
+        <path id="curveP" d="" fill="none" stroke="#ffb454" stroke-width="2.5"/>
+
+        <!-- ovulation marker -->
+        <line id="ovulMark" x1="40" y1="60" x2="40" y2="320" stroke="#3ddc97" stroke-width="2" stroke-dasharray="6 4" opacity=".7"/>
+        <text id="ovulMarkLbl" x="40" y="75" text-anchor="middle" fill="#3ddc97" font-size="11" font-weight="700">🥚 ตกไข่</text>
+
+        <!-- vertical day cursor -->
+        <line id="dayCursor" x1="40" y1="20" x2="40" y2="320" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 3" opacity=".7"/>
+
+        <!-- legend -->
+        <g font-size="11" font-weight="700">
+          <circle cx="500" cy="68" r="5" fill="#4cc9f0"/><text x="510" y="72" fill="#4cc9f0">FSH</text>
+          <circle cx="545" cy="68" r="5" fill="#ff6b9d"/><text x="555" y="72" fill="#ff6b9d">LH</text>
+          <circle cx="585" cy="68" r="5" fill="#3ddc97"/><text x="595" y="72" fill="#3ddc97">Estrogen</text>
+          <circle cx="500" cy="86" r="5" fill="#ffb454"/><text x="510" y="90" fill="#ffb454">Progesterone</text>
+        </g>
+      </svg>
+
+      <!-- Practice quick problems -->
+      <div style="margin-top:12px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px">
+        <b class="small" style="color:var(--accent2)">🧮 ลองคำนวณ</b>
+        <p class="small muted" style="margin:4px 0">ถ้าประจำเดือนรอบนี้มาวันที่ <b>5 มิ.ย.</b> และมีรอบ <span id="exLen">28</span> วัน → คาดว่าไข่จะตกวันที่ <span class="day-pill" style="padding:2px 10px"><b id="exOvul">19 มิ.ย.</b></span> (= 5 + <span id="exOffset">13</span>)</p>
+        <p class="small muted" style="margin:4px 0">รอบเดือนถัดไปจะมาประมาณวันที่ <b id="exNextPeriod">3 ก.ค.</b></p>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2 class="section">สิ่งที่เกิดขึ้นกับฟอลลิเคิล / มดลูก</h2>
+        <svg viewBox="0 0 360 220" width="100%" style="max-height:240px">
+          <!-- follicle development on left -->
+          <text x="90" y="20" text-anchor="middle" fill="#c6b3dc" font-size="11" font-weight="700">ภายในรังไข่</text>
+          <g id="follicleAnim" transform="translate(90,110)">
+            <circle id="follicleCircle" r="20" fill="#ffd6e7" stroke="#ff6b9d" stroke-width="2"/>
+            <circle id="antrumCircle" r="0" fill="#7fc6ff" opacity=".75"/>
+            <circle id="oocyteCircle" cx="0" cy="0" r="8" fill="#ef476f"/>
+            <circle cx="0" cy="0" r="3" fill="#fff"/>
+          </g>
+          <text id="follicleLabel" x="90" y="185" text-anchor="middle" fill="#ff6b9d" font-size="11" font-weight="700">Primordial</text>
+
+          <!-- uterine lining on right -->
+          <text x="260" y="20" text-anchor="middle" fill="#c6b3dc" font-size="11" font-weight="700">เยื่อบุมดลูก</text>
+          <rect x="200" y="35" width="120" height="135" fill="#2d2147" stroke="#5d3a7a"/>
+          <rect id="endoLayer" x="200" y="135" width="120" height="35" fill="#ff6b9d" opacity=".7"/>
+          <text x="260" y="185" text-anchor="middle" fill="#ff6b9d" font-size="11" font-weight="700" id="endoLabel">หลุดลอก (menstruation)</text>
+        </svg>
+      </div>
+      <div class="card">
+        <h2 class="section">เหตุการณ์ในวันนี้</h2>
+        <div class="info" id="dayInfo">เลื่อนเพื่อดูรายละเอียด</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="section">การควบคุมด้วยฮอร์โมน (แกน Hypothalamus–Pituitary–Ovary)</h2>
+      <div class="grid2">
+        <svg viewBox="0 0 360 460" width="100%" style="max-height:480px">
+          <rect class="horm-node" x="90" y="10" width="180" height="48" rx="10"/>
+          <text class="horm-label" x="180" y="32" text-anchor="middle">ไฮโพทาลามัส</text>
+          <text class="horm-sub" x="180" y="48" text-anchor="middle">Hypothalamus</text>
+
+          <rect class="horm-node" x="90" y="110" width="180" height="48" rx="10"/>
+          <text class="horm-label" x="180" y="132" text-anchor="middle">ต่อมใต้สมองส่วนหน้า</text>
+          <text class="horm-sub" x="180" y="148" text-anchor="middle">Anterior pituitary</text>
+
+          <rect class="horm-node" x="20" y="240" width="140" height="48" rx="10"/>
+          <text class="horm-label" x="90" y="262" text-anchor="middle">ฟอลลิเคิล</text>
+          <text class="horm-sub" x="90" y="278" text-anchor="middle">Granulosa / Theca</text>
+
+          <rect class="horm-node" x="200" y="240" width="140" height="48" rx="10"/>
+          <text class="horm-label" x="270" y="262" text-anchor="middle">Corpus luteum</text>
+          <text class="horm-sub" x="270" y="278" text-anchor="middle">หลังตกไข่</text>
+
+          <rect class="horm-node" x="20" y="370" width="140" height="54" rx="10" stroke="#3ddc97"/>
+          <text class="horm-label" x="90" y="392" text-anchor="middle" fill="#3ddc97">เอสโทรเจน</text>
+          <text class="horm-sub" x="90" y="408" text-anchor="middle">Estrogen</text>
+
+          <rect class="horm-node" x="200" y="370" width="140" height="54" rx="10" stroke="#ffb454"/>
+          <text class="horm-label" x="270" y="392" text-anchor="middle" fill="#ffb454">โพรเจสเทอโรน</text>
+          <text class="horm-sub" x="270" y="408" text-anchor="middle">Progesterone</text>
+
+          <defs>
+            <marker id="arr2" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#c6b3dc"/></marker>
+            <marker id="arrR2" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#ff6b6b"/></marker>
+            <marker id="arrG" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#3ddc97"/></marker>
+          </defs>
+
+          <line x1="180" y1="58" x2="180" y2="108" stroke="#c6b3dc" marker-end="url(#arr2)"/>
+          <text x="190" y="88" fill="#c6b3dc" font-size="11">GnRH</text>
+
+          <line x1="150" y1="158" x2="95" y2="238" stroke="#4cc9f0" marker-end="url(#arr2)"/>
+          <text x="60" y="205" fill="#4cc9f0" font-size="11" font-weight="700">FSH</text>
+          <line x1="215" y1="158" x2="270" y2="238" stroke="#ff6b9d" marker-end="url(#arr2)"/>
+          <text x="265" y="205" fill="#ff6b9d" font-size="11" font-weight="700">LH</text>
+
+          <line x1="90" y1="288" x2="90" y2="368" stroke="#3ddc97" marker-end="url(#arrG)"/>
+          <line x1="270" y1="288" x2="270" y2="368" stroke="#ffb454" marker-end="url(#arr2)"/>
+
+          <!-- negative feedback (estrogen low) and positive (estrogen high pre-ovulation) -->
+          <path d="M40 380 Q-10 200 88 132" fill="none" stroke="#ff6b6b" stroke-dasharray="4 4" marker-end="url(#arrR2)"/>
+          <text x="0" y="280" fill="#ff6b6b" font-size="10">(−) Feedback</text>
+          <path d="M320 380 Q360 200 272 132" fill="none" stroke="#3ddc97" stroke-dasharray="4 4" marker-end="url(#arrG)"/>
+          <text x="320" y="200" fill="#3ddc97" font-size="10">(+) ก่อนตกไข่</text>
+        </svg>
+        <div>
+          <div class="info" style="margin-bottom:10px;border-color:#4cc9f0"><b>FSH</b> → กระตุ้นฟอลลิเคิลให้เจริญ และกระตุ้น <b>granulosa cells</b> สร้างเอสโทรเจน</div>
+          <div class="info" style="margin-bottom:10px;border-color:var(--accent)"><b>LH</b> → กระตุ้น <b>theca cells</b> สร้าง androgen และที่สำคัญ <b>LH surge</b> ในวันที่ ~13–14 เป็นสัญญาณให้เกิด <b>การตกไข่</b></div>
+          <div class="info" style="margin-bottom:10px;border-color:var(--good)"><b>เอสโทรเจน</b> → ทำให้เยื่อบุมดลูกหนาขึ้น (proliferative phase) • ระดับสูงก่อนตกไข่จะให้ <b>positive feedback</b> กระตุ้น LH surge</div>
+          <div class="info" style="margin-bottom:10px;border-color:var(--warn)"><b>โพรเจสเทอโรน</b> → จาก corpus luteum ทำให้เยื่อบุมดลูกพร้อมรับการฝังตัว (secretory phase) ถ้าไม่ตั้งครรภ์ corpus luteum ฝ่อ ระดับลดลง → ประจำเดือนมา</div>
+          <div class="info" style="border-color:var(--bad)"><b>ถ้าตั้งครรภ์</b> → ตัวอ่อนสร้างฮอร์โมน <b>hCG</b> ไปรักษา corpus luteum ไว้ ไม่ให้ฝ่อ จึงไม่มีประจำเดือน</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 5: FERTILIZATION ============ -->
+  <section class="view" id="fert">
+    <div class="card">
+      <h2 class="section">การปฏิสนธิ (Fertilization) — เมื่ออสุจิพบกับเซลล์ไข่ในท่อนำไข่</h2>
+      <p class="small muted">เกิดขึ้นในท่อนำไข่ส่วน <b>ampulla</b> ภายใน ~24 ชม. หลังตกไข่ • อสุจิหลายล้านตัวเดินทางมา แต่มีเพียง <b>1 ตัว</b> ที่เข้าไปได้สำเร็จ</p>
+
+      <svg viewBox="0 0 820 420" width="100%" style="max-height:520px;background:linear-gradient(180deg,#1a1226 0%,#2a1a3a 100%);border-radius:12px">
+        <defs>
+          <radialGradient id="zygoteGrad"><stop offset="0%" stop-color="#ffb454"/><stop offset="100%" stop-color="#ff6b9d"/></radialGradient>
+          <radialGradient id="eggGrad"><stop offset="0%" stop-color="#fff0f6"/><stop offset="100%" stop-color="#ffd3e3"/></radialGradient>
+        </defs>
+
+        <!-- ampulla wall textures -->
+        <path d="M0 50 Q200 30 410 40 T820 50 L820 0 L0 0 Z" fill="#1f1538" opacity=".7"/>
+        <path d="M0 380 Q200 400 410 390 T820 380 L820 420 L0 420 Z" fill="#1f1538" opacity=".7"/>
+        <text x="410" y="28" text-anchor="middle" fill="#c6b3dc" font-size="14" font-weight="700">ท่อนำไข่ส่วน ampulla (มองจากด้านข้าง)</text>
+        <text x="410" y="412" text-anchor="middle" fill="#c6b3dc" font-size="11">ทิศทางการว่ายของอสุจิ →</text>
+
+        <!-- Egg -->
+        <g id="fertEgg" transform="translate(560,215)">
+          <g id="fertCorona"></g>
+          <circle id="fertZonaOuter" r="115" fill="none" stroke="#b07cff" stroke-width="14" opacity=".5"/>
+          <circle id="fertZona" r="115" fill="none" stroke="#b07cff" stroke-width="2.5"/>
+          <circle r="103" fill="url(#eggGrad)" stroke="#ff6b9d" stroke-width="2"/>
+          <g id="fertGranules"></g>
+          <g id="fertFemale">
+            <circle cx="22" cy="-18" r="30" fill="#b07cff" opacity=".3"/>
+            <text x="22" y="-15" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">2° oocyte</text>
+            <text x="22" y="2" text-anchor="middle" fill="#fff" font-size="10">(Metaphase II)</text>
+          </g>
+          <g id="fertMale" style="display:none">
+            <circle cx="-32" cy="14" r="22" fill="#4cc9f0" opacity=".55"/>
+            <text x="-32" y="18" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">♂ pronucleus</text>
+          </g>
+          <g id="fertPB" style="display:none">
+            <circle cx="62" cy="-78" r="14" fill="#ef476f"/>
+            <circle cx="62" cy="-78" r="6" fill="#7a1d3b"/>
+            <text x="62" y="-100" text-anchor="middle" fill="#ef476f" font-size="11" font-weight="700">2nd polar body</text>
+          </g>
+        </g>
+
+        <!-- Background sperms -->
+        <g id="fertSperms"></g>
+
+        <!-- Hero sperm: head on right (leading), tail trails to left -->
+        <g id="fertHeroSperm" style="transform:translate(110px,215px);transition:transform 1.2s cubic-bezier(.4,0,.4,1)">
+          <!-- tail -->
+          <path d="M-18 0 Q-38 -14 -58 0 T-100 0 T-142 0" fill="none" stroke="#ffb454" stroke-width="3.8" stroke-linecap="round"/>
+          <!-- midpiece -->
+          <rect x="-18" y="-6" width="14" height="12" rx="3" fill="#3ddc97"/>
+          <!-- head -->
+          <ellipse cx="0" cy="0" rx="17" ry="12" fill="#4cc9f0"/>
+          <!-- acrosome cap (leading edge, right side) -->
+          <path d="M17 0 A17 12 0 0 0 0 -12 A8 10 0 0 1 17 -4 Z" fill="#7b61ff"/>
+          <text x="0" y="32" text-anchor="middle" fill="#4cc9f0" font-size="11" font-weight="700">อสุจิ 1 ตัว</text>
+        </g>
+
+        <!-- fertilization flash -->
+        <g id="fertFlash" style="display:none">
+          <circle cx="560" cy="215" r="130" fill="none" stroke="#ffb454" stroke-width="4" opacity=".9">
+            <animate attributeName="r" values="115;145;130" dur="1.2s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values=".9;.3;.9" dur="1.2s" repeatCount="indefinite"/>
+          </circle>
+          <text x="560" y="80" text-anchor="middle" fill="#ffb454" font-size="13" font-weight="700">⚡ Cortical reaction</text>
+        </g>
+
+        <!-- Action callout (varies per step) -->
+        <g id="fertCallout" style="display:none">
+          <rect id="calloutBg" x="20" y="350" width="780" height="30" rx="8" fill="#3d2659" opacity=".85"/>
+          <text id="calloutText" x="410" y="370" text-anchor="middle" fill="#ffd6e7" font-size="13" font-weight="700"></text>
+        </g>
+      </svg>
+
+      <div class="step-dots" id="fertDots"></div>
+      <div class="controls">
+        <button class="btn" id="fertPrev">⏮ ย้อน</button>
+        <button class="btn primary" id="fertNext">⏭ ขั้นถัดไป</button>
+        <button class="btn" id="fertPlay">▶ เล่นทั้งหมด</button>
+        <button class="btn" id="fertReset">🔄 เริ่มใหม่</button>
+      </div>
+
+      <div class="fert-stage" id="fertInfo">
+        <h4>👆 กดปุ่ม "ขั้นถัดไป" เพื่อเริ่ม</h4>
+        <p>ติดตามขั้นตอนการปฏิสนธิตั้งแต่อสุจิว่ายเข้าหาไข่จนกลายเป็นเซลล์ตัวอ่อนเริ่มต้น (zygote)</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 6: COMPARISON ============ -->
+  <section class="view" id="compare">
+    <div class="card">
+      <h2 class="section">เปรียบเทียบ Spermatogenesis vs Oogenesis</h2>
+
+      <div class="cmp-cards">
+        <div class="cmp-card sperm">
+          <h3 style="color:#4cc9f0">🏊 Spermatogenesis</h3>
+          <p class="small muted">การสร้างอสุจิในอัณฑะ</p>
+          <span class="num" style="color:#4cc9f0">4</span>
+          <p class="small">อสุจิที่ใช้งานได้ ต่อ 1 primary spermatocyte</p>
+          <p class="small muted" style="margin-top:6px">~200–300 ล้านตัวต่อการหลั่งหนึ่งครั้ง • เริ่มสร้างที่วัยเจริญพันธุ์และดำเนินต่อเนื่อง <b>ตลอดชีวิต</b></p>
+        </div>
+        <div class="cmp-card egg">
+          <h3 style="color:var(--accent)">🥚 Oogenesis</h3>
+          <p class="small muted">การสร้างเซลล์ไข่ในรังไข่</p>
+          <span class="num" style="color:var(--accent)">1</span>
+          <p class="small">ovum ที่ใช้งานได้ ต่อ 1 primary oocyte (+ polar body 3 ตัว)</p>
+          <p class="small muted" style="margin-top:6px">เริ่มในตัวอ่อนหญิง • ตลอดชีวิตตกไข่จริงเพียง <b>~400 ครั้ง</b> และหยุดเมื่อเข้าสู่วัยหมดประจำเดือน</p>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto">
+      <table class="cmp-table">
+        <thead>
+          <tr>
+            <th class="cat">หัวข้อเปรียบเทียบ</th>
+            <th class="sperm">🏊 Spermatogenesis</th>
+            <th class="egg">🥚 Oogenesis</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="cat">สถานที่</td>
+            <td>หลอดสร้างอสุจิ (seminiferous tubule) ในอัณฑะ</td>
+            <td>ฟอลลิเคิลในรังไข่ • ปฏิสนธิที่ท่อนำไข่</td>
+          </tr>
+          <tr>
+            <td class="cat">เริ่มเมื่อใด</td>
+            <td>เมื่อเข้าสู่วัยเจริญพันธุ์ (~12–14 ปี)</td>
+            <td>เริ่มในตัวอ่อนเพศหญิงตั้งแต่ในครรภ์</td>
+          </tr>
+          <tr>
+            <td class="cat">ระยะเวลาทั้งกระบวนการ</td>
+            <td>~64–74 วันต่อรอบ (ต่อเนื่อง)</td>
+            <td>10–50 ปี (หยุดที่ prophase I) • บางวงจรเร่งให้เสร็จในรอบเดือน</td>
+          </tr>
+          <tr>
+            <td class="cat">ผลผลิตต่อ 1 primary cell</td>
+            <td><b>อสุจิ 4 ตัว</b> ใช้งานได้ทั้งหมด</td>
+            <td><b>ovum 1 ใบ</b> + polar body 3 ตัว (สลายไป)</td>
+          </tr>
+          <tr>
+            <td class="cat">การแบ่งไซโตพลาซึม</td>
+            <td><b>เท่ากัน</b> ทั้ง 4 เซลล์ขนาดเท่ากัน</td>
+            <td><b>ไม่เท่ากัน</b> เซลล์ใหญ่กักไซโตพลาซึมไว้เป็นไข่</td>
+          </tr>
+          <tr>
+            <td class="cat">การหยุดของไมโอซิส</td>
+            <td>ไม่หยุด — เดินหน้าจนเสร็จในไม่กี่สัปดาห์</td>
+            <td><b>หยุด 2 ครั้ง</b>: prophase I (จากในครรภ์) และ metaphase II (รออสุจิ)</td>
+          </tr>
+          <tr>
+            <td class="cat">ไมโอซิส II เสร็จเมื่อใด</td>
+            <td>เกิดขึ้นต่อเนื่องในอัณฑะ</td>
+            <td>เกิดขึ้น <b>ก็ต่อเมื่ออสุจิเข้าผสม</b>เท่านั้น</td>
+          </tr>
+          <tr>
+            <td class="cat">รูปแบบการผลิต</td>
+            <td><b>ต่อเนื่อง</b>หลายล้านตัวต่อวัน</td>
+            <td><b>เป็นรอบ</b> ~ทุก 28 วัน ครั้งละ 1 ใบ</td>
+          </tr>
+          <tr>
+            <td class="cat">ขนาดเซลล์สืบพันธุ์</td>
+            <td>เล็กมาก ~5 µm เคลื่อนที่ได้ (มีหาง)</td>
+            <td>ใหญ่มาก ~100–120 µm เคลื่อนที่เองไม่ได้</td>
+          </tr>
+          <tr>
+            <td class="cat">ปริมาณตลอดชีวิต</td>
+            <td>~ล้านล้านตัว</td>
+            <td><b>~400 ใบ</b>เท่านั้น</td>
+          </tr>
+          <tr>
+            <td class="cat">หยุดเมื่อใด</td>
+            <td>ผลิตได้จนแก่ (ปริมาณลดลง)</td>
+            <td>หยุดเมื่อเข้าสู่วัยหมดประจำเดือน (~45–55 ปี)</td>
+          </tr>
+          <tr>
+            <td class="cat">ฮอร์โมนหลักที่กระตุ้น</td>
+            <td>FSH (→ Sertoli), LH (→ Leydig → testosterone)</td>
+            <td>FSH (→ ฟอลลิเคิลเจริญ), LH (→ ตกไข่ + corpus luteum)</td>
+          </tr>
+          <tr>
+            <td class="cat">ลักษณะการควบคุม</td>
+            <td>Negative feedback อย่างเดียว (สมดุลคงที่)</td>
+            <td>มีทั้ง <b>negative + positive feedback</b> (LH surge ก่อนตกไข่)</td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+
+      <div class="info" style="margin-top:14px">
+        <b>🎯 จุดที่ออกข้อสอบบ่อย</b>
+        <ul class="small" style="margin:6px 0 0;padding-left:20px;color:var(--muted)">
+          <li>1 primary spermatocyte → อสุจิ <b>4 ตัว</b> • 1 primary oocyte → ovum <b>1 ใบ</b> + polar body 3 ตัว</li>
+          <li>oogenesis มีการ <b>หยุด 2 ครั้ง</b> (prophase I และ metaphase II) — spermatogenesis ไม่หยุด</li>
+          <li>การแบ่งไซโตพลาซึม <b>ไม่เท่ากัน</b>ใน oogenesis เพื่อสะสมสารอาหารและออร์แกเนลล์ให้ลูก</li>
+          <li>LH ทำหน้าที่ต่างกัน: ในเพศชายกระตุ้น Leydig สร้าง testosterone • ในเพศหญิงเป็น <b>surge</b> กระตุ้นการตกไข่</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 7: QUIZ ============ -->
+  <section class="view" id="quiz">
+    <div class="card">
+      <h2 class="section">📝 แบบทดสอบความเข้าใจ</h2>
+      <div id="quizArea"></div>
+      <div class="controls"><button class="btn primary" id="checkQuiz">ตรวจคำตอบ</button>
+      <span id="score" class="muted small"></span></div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  สื่อการเรียนรู้ชีววิทยา • การสร้างเซลล์ไข่ (Oogenesis &amp; Ovulation) • ปรับใช้กับ ม.ปลาย สายวิทย์–คณิต
+</footer>
+
+<script>
+/* ---------- helpers: วาดโครโมโซมในเซลล์ ---------- */
+const CH = { A:'var(--chromA)', a:'var(--chroma)', B:'var(--chromB)', b:'var(--chromb)' };
+function chromoSVG(color, big, replicated){
+  const h = big?26:17, w=7;
+  if(replicated){
+    return `<g>
+      <line x1="-${w/2}" y1="-${h/2}" x2="${w/2}" y2="${h/2}" stroke="${color}" stroke-width="5" stroke-linecap="round"/>
+      <line x1="${w/2}" y1="-${h/2}" x2="-${w/2}" y2="${h/2}" stroke="${color}" stroke-width="5" stroke-linecap="round"/>
+      <circle r="2.4" fill="#fff"/>
+    </g>`;
+  }
+  return `<line x1="0" y1="-${h/2}" x2="0" y2="${h/2}" stroke="${color}" stroke-width="5" stroke-linecap="round"/>`;
+}
+// วาดเซลล์ 1 ใบ (รองรับขนาดต่างกัน — เซลล์ใหญ่/เซลล์เล็ก = polar body)
+function cellSVG(set, sizeR=34, kind='round', label=''){
+  const positions = [[-12,-8],[12,-8],[-12,10],[12,10]];
+  let inner='';
+  set.forEach((ch,i)=>{
+    const p = positions[i] || [0,0];
+    inner += `<g transform="translate(${p[0]},${p[1]})">${chromoSVG(CH[ch.c], ch.big, ch.rep)}</g>`;
+  });
+  let strokeColor;
+  if(kind==='oogonia')strokeColor='#ef476f';
+  else if(kind==='primOo')strokeColor='#118ab2';
+  else if(kind==='secOo')strokeColor='#b07cff';
+  else if(kind==='ootid')strokeColor='#3ddc97';
+  else if(kind==='ovum')strokeColor='#ffb454';
+  else if(kind==='polar')strokeColor='#ef476f';
+  else strokeColor='#ff6b9d';
+
+  const fillBg = kind==='ovum'?'rgba(255,180,84,.08)':kind==='polar'?'rgba(239,71,111,.18)':'rgba(255,255,255,.04)';
+  const dim = (sizeR+6)*2;
+  return `<svg class="cell-anim" width="${dim}" height="${dim+(label?14:0)}" viewBox="-${sizeR+6} -${sizeR+6} ${dim} ${dim+(label?14:0)}">
+    <circle r="${sizeR}" fill="${fillBg}" stroke="${strokeColor}" stroke-width="2.5"/>
+    ${inner}
+    ${label?`<text y="${sizeR+14}" text-anchor="middle" fill="${strokeColor}" font-size="10" font-weight="700">${label}</text>`:''}
+  </svg>`;
+}
+
+/* ---------- TAB switching ---------- */
+document.querySelectorAll('.tab').forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById(t.dataset.v).classList.add('active');
+  };
+});
+
+/* ---------- TAB 1: ovary info ---------- */
+const ovInfo={
+ primordial:['Primordial follicle (ฟอลลิเคิลเริ่มต้น)','<span class="badge dip">2n</span><span class="badge arr">Prophase I หยุดอยู่</span>ฟอลลิเคิลที่มี <b>โอโอไซต์ระยะแรก (primary oocyte)</b> ล้อมรอบด้วยเซลล์ฟอลลิเคิลชั้นเดียวรูปแบน เกิดขึ้นในตัวอ่อนเพศหญิงตั้งแต่ทารกในครรภ์ และหยุดอยู่ที่ระยะ <b>prophase I ของไมโอซิส</b> นานนับสิบปี รอจนถึงวัยเจริญพันธุ์'],
+ primary:['Primary follicle','<span class="badge dip">2n</span>เซลล์ฟอลลิเคิลเปลี่ยนจากแบนเป็นทรงลูกบาศก์ <b>1 ชั้น</b> เริ่มสร้าง <b>zona pellucida</b> ล้อมรอบโอโอไซต์ — เริ่มตอบสนองต่อ <b>FSH</b>'],
+ secondary:['Secondary (preantral) follicle','<span class="badge dip">2n</span>เซลล์ฟอลลิเคิลแบ่งตัวเป็น <b>หลายชั้น</b> (granulosa) และเริ่มมี <b>theca cells</b> ล้อมรอบ ผลิตเอสโทรเจนมากขึ้น'],
+ antral:['Antral (tertiary) follicle','<span class="badge dip">2n</span>เกิดช่องเล็ก ๆ บรรจุของเหลวเรียก <b>antrum</b> ฟอลลิเคิลขยายใหญ่ขึ้นชัดเจน เห็นได้จากอัลตราซาวด์'],
+ graafian:['Graafian follicle (ฟอลลิเคิลเต็มวัย)','<span class="badge hap">เพิ่งจะ n</span>ฟอลลิเคิลสุกพร้อมตกไข่ • โอโอไซต์ระยะแรกแบ่ง <b>ไมโอซิส I</b> เสร็จ → ได้ <b>secondary oocyte</b> + <b>1st polar body</b> และหยุดอยู่ที่ <b>metaphase II</b>'],
+ ovulation:['Ovulation (การตกไข่)','<span class="badge hap">n</span>เมื่อ <b>LH surge</b> สูงสุดราววันที่ 14 ผนังฟอลลิเคิลแตกออก ปล่อย <b>secondary oocyte</b> พร้อม <b>corona radiata</b> และ <b>zona pellucida</b> เข้าสู่ท่อนำไข่ • โอโอไซต์นี้จะแบ่งไมโอซิส II เสร็จ <b>ต่อเมื่อมีอสุจิมาผสม</b>'],
+ corpus:['Corpus luteum','ส่วนที่เหลือของฟอลลิเคิลหลังตกไข่ — ภายใต้การกระตุ้นของ <b>LH</b> จะสร้าง <b>โพรเจสเทอโรน</b> และเอสโทรเจน ทำให้เยื่อบุมดลูกหนาเตรียมรับการฝังตัว • ถ้าไม่ตั้งครรภ์จะฝ่อใน ~14 วัน'],
+ albicans:['Corpus albicans (รอยแผล)','ซากของ corpus luteum ที่ฝ่อแล้ว เป็นเนื้อเยื่อเกี่ยวพันสีขาว — ระดับโพรเจสเทอโรนลดลง ทำให้เยื่อบุมดลูกหลุดลอก = ประจำเดือน']
+};
+document.getElementById('ovary').addEventListener('click',e=>{
+  const el=e.target.closest('.ov-cell'); if(!el)return;
+  const k=el.dataset.info, d=ovInfo[k];
+  document.getElementById('ovaryInfo').innerHTML=`<b>${d[0]}</b><p class="small" style="margin:6px 0 0">${d[1]}</p>`;
+});
+
+/* ---------- TAB 2: oogenesis ladder ---------- */
+const rep=(c,big)=>({c,big,rep:true});
+const sing=(c,big)=>({c,big,rep:false});
+
+const STAGES=[
+ { key:'oogonia',
+   label:['โอโอโกเนียม','Oogonium • เซลล์ต้นกำเนิด (ในตัวอ่อน)'],
+   render: ()=>cellSVG([sing('A',1),sing('a',1),sing('B',0),sing('b',0)],34,'oogonia'),
+   info:'<span class="badge dip">2n</span>เซลล์ต้นกำเนิดเซลล์ไข่ในรังไข่ของ <b>ตัวอ่อนเพศหญิง</b> — แบ่ง <b>ไมโทซิส</b> เพิ่มจำนวนเป็นล้านเซลล์ในช่วงทารกในครรภ์ จากนั้นจะเปลี่ยนเป็นโอโอไซต์ระยะแรก',
+   note:'ช่วงทารกในครรภ์ • ไมโทซิสเพิ่มจำนวน'},
+
+ { key:'primOo',
+   label:['โอโอไซต์ระยะแรก','Primary oocyte • หยุดที่ prophase I'],
+   render: ()=>cellSVG([rep('A',1),rep('a',1),rep('B',0),rep('b',0)],38,'primOo','หยุด: Prophase I'),
+   info:'<span class="badge dip">2n</span><span class="badge arr">หยุดยาว!</span>จำลอง DNA แล้ว — แต่ <b>หยุดอยู่ที่ prophase I</b> ของไมโอซิส ตั้งแต่ก่อนคลอด ค้างไว้ในฟอลลิเคิลจนถึงวัยเจริญพันธุ์ <b>นานเป็นสิบปี!</b> แต่ละรอบเดือนจะมีบางเซลล์ที่ถูกกระตุ้นให้เจริญต่อ',
+   note:'⏸ หยุดยาว: ตั้งแต่ก่อนคลอด → วัยเจริญพันธุ์'},
+
+ { key:'secOo',
+   label:['โอโอไซต์ระยะที่สอง + 1st polar body','Secondary oocyte • หลัง Meiosis I (แบ่งไซโตพลาซึมไม่เท่ากัน)'],
+   render: ()=>cellSVG([rep('A',1),rep('B',0)],40,'secOo','Secondary oocyte (หยุด: Metaphase II)')+
+                '<span class="arrow">+</span>'+
+                cellSVG([rep('a',1),rep('b',0)],14,'polar','1st polar body'),
+   info:'<span class="badge hap">n</span><span class="badge arr">หยุด Metaphase II</span><b>ไมโอซิส I</b> เสร็จก่อนตกไข่เล็กน้อย — โครโมโซมคู่เหมือนแยกจากกัน แต่ไซโตพลาซึม <b>แบ่งไม่เท่ากัน</b> เซลล์ใหญ่เอาทรัพยากรไปเกือบหมด → กลายเป็น secondary oocyte • เซลล์เล็ก = 1st polar body • secondary oocyte จะเข้าไมโอซิส II แต่ <b>หยุดที่ metaphase II</b> และตกไข่ในระยะนี้',
+   note:'⭐ ไมโอซิส I เสร็จก่อนตกไข่ • หยุด Metaphase II รอผสม'},
+
+ { key:'ovulated',
+   label:['ตกไข่!','Ovulation • secondary oocyte ออกจากรังไข่'],
+   render: ()=>cellSVG([rep('A',1),rep('B',0)],42,'secOo','Secondary oocyte (กำลังตกไข่)')+
+                '<span class="arrow">+</span>'+
+                cellSVG([rep('a',1),rep('b',0)],14,'polar','1st PB'),
+   info:'<span class="badge hap">n</span>วันที่ ~14 ของรอบเดือน <b>LH surge</b> ทำให้ฟอลลิเคิลแตก ปล่อย secondary oocyte (พร้อม zona pellucida + corona radiata) เข้าท่อนำไข่ • ถ้าไม่มีอสุจิมาผสมภายใน ~24 ชม. ก็จะสลายไป',
+   note:'🥚 ออกจากรังไข่ → เข้าท่อนำไข่ • รอ ~24 ชม.'},
+
+ { key:'fertilized',
+   label:['ผสมพันธุ์ → ไมโอซิส II เสร็จ','Ovum (ไข่สุก) + 2nd polar body'],
+   render: ()=>cellSVG([sing('A',1),sing('B',0)],44,'ovum','Ovum (n) — ผสมกับอสุจิแล้ว')+
+                '<span class="arrow">+</span>'+
+                cellSVG([sing('A',1),sing('B',0)],14,'polar','2nd PB')+
+                cellSVG([rep('a',1),rep('b',0)],14,'polar','1st PB'),
+   info:'<span class="badge hap">n</span><b>เมื่อมีอสุจิเจาะเข้า</b> secondary oocyte จึงแบ่ง <b>ไมโอซิส II</b> เสร็จ — แยกซิสเตอร์โครมาทิด → ได้ <b>ovum 1 ใบ + 2nd polar body 1 ตัว</b> • 1st polar body บางครั้งก็แบ่งอีกครั้งเป็น 2 ตัว',
+   note:'✅ สรุป: 1 primary oocyte → ovum 1 + polar body 2–3 ตัว'}
+];
+
+const ladder=document.getElementById('ladder');
+function buildLadder(){
+  ladder.innerHTML=STAGES.map((s,i)=>`
+    <div class="rung" data-i="${i}">
+      <div class="label"><b>${s.label[0]}</b><span>${s.label[1]}</span></div>
+      <div class="cells" id="cells-${i}"></div>
+    </div>`).join('');
+}
+let curStep=-1, autoTimer=null;
+function showStep(i){
+  const rung=ladder.querySelector(`.rung[data-i="${i}"]`);
+  rung.classList.add('on');
+  ladder.querySelectorAll('.rung').forEach(r=>r.classList.remove('current'));
+  rung.classList.add('current');
+  const box=document.getElementById('cells-'+i);
+  box.innerHTML=STAGES[i].render();
+  document.getElementById('stepInfo').innerHTML=
+    `<b>${STAGES[i].label[0]}</b><div class="stepNote" style="margin:4px 0">${STAGES[i].note}</div>
+     <p class="small" style="margin:6px 0 0">${STAGES[i].info}</p>`;
+  rung.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function nextStep(){
+  if(curStep>=STAGES.length-1)return;
+  curStep++; showStep(curStep);
+  document.getElementById('nextStep').disabled = curStep>=STAGES.length-1;
+}
+function resetSteps(){
+  clearInterval(autoTimer);autoTimer=null;
+  document.getElementById('autoBtn').textContent='▶ เล่นอัตโนมัติ';
+  curStep=-1; buildLadder();
+  document.getElementById('stepInfo').innerHTML='<b>กดปุ่ม "ขั้นถัดไป" เพื่อเริ่ม</b><p class="small muted" style="margin:6px 0 0">ติดตามการเปลี่ยนแปลงจากเซลล์ต้นกำเนิดในตัวอ่อน จนได้ไข่สุก 1 ใบหลังการผสมพันธุ์</p>';
+  document.getElementById('nextStep').disabled=false;
+}
+document.getElementById('nextStep').onclick=nextStep;
+document.getElementById('resetStep').onclick=resetSteps;
+document.getElementById('autoBtn').onclick=function(){
+  if(autoTimer){clearInterval(autoTimer);autoTimer=null;this.textContent='▶ เล่นอัตโนมัติ';return;}
+  if(curStep>=STAGES.length-1)resetSteps();
+  this.textContent='⏸ หยุด';
+  autoTimer=setInterval(()=>{
+    if(curStep>=STAGES.length-1){clearInterval(autoTimer);autoTimer=null;document.getElementById('autoBtn').textContent='▶ เล่นอัตโนมัติ';return;}
+    nextStep();
+  },2000);
+};
+resetSteps();
+
+/* ---------- TAB 3: corona radiata + cortical granules dots ---------- */
+(function(){
+  // corona radiata cells around zona
+  let html='';
+  const N=24;
+  for(let i=0;i<N;i++){
+    const ang=(i/N)*Math.PI*2;
+    const x=300+Math.cos(ang)*145, y=180+Math.sin(ang)*145;
+    html+=`<circle cx="${x}" cy="${y}" r="13" fill="#ff9ec2" stroke="#ff6b9d" stroke-width="1"/>
+           <circle cx="${x}" cy="${y}" r="5" fill="#7a3b5c"/>`;
+  }
+  document.getElementById('corona').innerHTML=html;
+  // cortical granules
+  let g='';
+  const M=30;
+  for(let i=0;i<M;i++){
+    const ang=(i/M)*Math.PI*2;
+    const x=300+Math.cos(ang)*105, y=180+Math.sin(ang)*105;
+    g+=`<circle cx="${x}" cy="${y}" r="3" fill="#ffb454"/>`;
+  }
+  document.getElementById('granules').innerHTML=g;
+})();
+
+/* ---------- TAB 4: menstrual cycle (dynamic length) ---------- */
+let CYCLE_LEN = 28;
+let OVUL_DAY = 14;
+
+function dayToX(d){ return 40 + (d-1)/(CYCLE_LEN-1)*620; }
+
+// hormone curves — สูตรเปลี่ยนตาม OVUL_DAY (luteal phase คงที่ 14 วัน, follicular phase ยืดหดได้)
+function fshLvl(d){
+  const ov=OVUL_DAY;
+  if(d<=5) return 0.35 + 0.05*Math.sin(d);
+  if(d<=ov-3) return 0.4 - 0.04*(d-5)/Math.max(1,ov-8);
+  if(d<=ov+1) return 0.36 + 0.4*Math.exp(-Math.pow(d-ov+0.5,2)/1.5);
+  return 0.25 + 0.05*Math.sin(d/3);
+}
+function lhLvl(d){
+  const ov=OVUL_DAY;
+  if(d<=ov-3) return 0.25 + 0.03*Math.sin(d);
+  if(d<=ov+1) return 0.25 + 0.75*Math.exp(-Math.pow(d-ov+0.5,2)/1.2);
+  return 0.25 + 0.05*Math.sin(d/3);
+}
+function estLvl(d){
+  const ov=OVUL_DAY;
+  if(d<=5) return 0.15;
+  if(d<=ov-1) return 0.15 + 0.7*Math.pow((d-5)/Math.max(1,ov-6), 1.6);
+  if(d<=ov+1) return Math.max(0.3, 0.85 - 0.4*(d-ov+1));
+  const lutD = d-ov;
+  return Math.max(0.1, 0.4 + 0.2*Math.exp(-Math.pow(lutD-7,2)/30) - 0.25*Math.max(0,lutD-10)/4);
+}
+function progLvl(d){
+  const ov=OVUL_DAY;
+  if(d<=ov) return 0.1;
+  const lutD=d-ov;
+  if(lutD<=7) return 0.1 + 0.8*lutD/7;
+  if(lutD<=12) return 0.9 - 0.1*(lutD-7);
+  return Math.max(0.1, 0.4 - 0.3*(lutD-12)/2);
+}
+function buildCurve(fn){
+  const xs=[],ys=[];
+  for(let d=1; d<=CYCLE_LEN; d+=0.5){
+    xs.push(dayToX(d));
+    ys.push(320 - fn(d)*255);
+  }
+  let path=`M${xs[0]} ${ys[0]}`;
+  for(let i=1;i<xs.length;i++) path+=` L${xs[i]} ${ys[i]}`;
+  return path;
+}
+
+// dayState — ขอบเขตเฟสคำนวณจาก OVUL_DAY
+function dayState(d){
+  const ov=OVUL_DAY;
+  let phase,phaseColor,desc,info,foll,follLabel,antrumR,endoH,endoLabel;
+  if(d<=5){
+    phase='Menstrual'; phaseColor='#ff6b9d';
+    desc='ประจำเดือนกำลังมา • เยื่อบุมดลูกหลุดลอก';
+    info='<b>วัน '+d+': Menstrual phase</b><p class="small">corpus luteum รอบที่แล้วฝ่อ → <b>โพรเจสเทอโรน + เอสโทรเจน</b> ต่ำ → เยื่อบุมดลูกหลุดลอกเป็นประจำเดือน • พร้อมกัน <b>FSH</b> เริ่มสูงเพื่อกระตุ้นฟอลลิเคิลรุ่นใหม่</p>';
+    foll=20; follLabel='Primordial → Primary'; antrumR=0; endoH=10; endoLabel='หลุดลอก (menstruation)';
+  } else if(d < ov-3){
+    phase='Follicular (early)'; phaseColor='#ffb454';
+    desc='ฟอลลิเคิลเจริญขึ้นเรื่อย ๆ • เยื่อบุมดลูกเริ่มสร้างใหม่';
+    info='<b>วัน '+d+': Early follicular</b><p class="small"><b>FSH</b> กระตุ้นฟอลลิเคิลหลายตัวให้เจริญ พวกมันสร้าง <b>เอสโทรเจน</b> เพิ่มขึ้น → <b>เยื่อบุมดลูก</b> หนาขึ้น (proliferative phase) • ฟอลลิเคิลที่ตอบสนองดีที่สุดจะเป็น "dominant follicle" ตัวอื่นฝ่อ</p>';
+    const prog=(d-5)/Math.max(1,ov-8);
+    foll=22+prog*12; follLabel='Secondary follicle'; antrumR=4+prog*10; endoH=15+prog*12; endoLabel='เยื่อบุหนาขึ้น (proliferative)';
+  } else if(d <= ov-1){
+    phase='Late follicular'; phaseColor='#ffb454';
+    desc='Graafian follicle ใหญ่เต็มที่ • เอสโทรเจนสูงสุด';
+    info='<b>วัน '+d+': Late follicular</b><p class="small">Dominant follicle ขยายเป็น <b>Graafian follicle</b> ขนาดใหญ่ • เอสโทรเจนสูงมาก → <b>positive feedback</b> กระตุ้น <b>LH surge</b></p>';
+    foll=34; follLabel='Graafian follicle'; antrumR=24; endoH=28; endoLabel='เยื่อบุหนา (proliferative)';
+  } else if(d <= ov){
+    phase='Ovulation 🥚'; phaseColor='#3ddc97';
+    desc='LH surge → ฟอลลิเคิลแตก → ตกไข่ในวันที่ '+ov+'!';
+    info='<b>วัน '+d+': Ovulation (วันตกไข่)</b><p class="small"><b>LH surge</b> ทำให้:<br>1) primary oocyte แบ่ง <b>ไมโอซิส I</b> เสร็จ → <b>secondary oocyte</b> + 1st polar body<br>2) ผนัง Graafian follicle อ่อนตัวและแตก → ปล่อย secondary oocyte เข้าสู่ <b>ท่อนำไข่</b><br>3) secondary oocyte หยุดที่ <b>metaphase II</b> รอผสม</p><p class="small" style="color:var(--accent2);margin-top:6px"><b>📐 รอบ '+CYCLE_LEN+' วัน → ตกไข่วันที่ '+ov+' (= '+CYCLE_LEN+' − 14)</b></p>';
+    foll=36; follLabel='ตกไข่!'; antrumR=26; endoH=28; endoLabel='เยื่อบุพร้อม';
+  } else if(d <= ov+7){
+    phase='Luteal (early)'; phaseColor='#b07cff';
+    desc='Corpus luteum สร้างโพรเจสเทอโรน • เยื่อบุมดลูกพร้อมรับการฝังตัว';
+    info='<b>วัน '+d+': Early luteal</b><p class="small">ฟอลลิเคิลเปลี่ยนเป็น <b>corpus luteum</b> สร้าง <b>โพรเจสเทอโรน</b> + เอสโทรเจน • เยื่อบุมดลูกเข้าสู่ <b>secretory phase</b> พร้อมรับการฝังตัวของตัวอ่อน • <b>negative feedback</b> ยับยั้ง FSH/LH ใหม่</p>';
+    foll=28; follLabel='Corpus luteum'; antrumR=0; endoH=30; endoLabel='Secretory phase (พร้อมฝังตัว)';
+  } else if(d <= CYCLE_LEN-2){
+    phase='Luteal (mid)'; phaseColor='#b07cff';
+    desc='ถ้าไม่ตั้งครรภ์ corpus luteum เริ่มฝ่อ';
+    info='<b>วัน '+d+': Mid luteal</b><p class="small">ถ้าไม่มี hCG จากตัวอ่อน → <b>corpus luteum ฝ่อ</b> → โพรเจสเทอโรน + เอสโทรเจนเริ่มลดลง</p>';
+    foll=22; follLabel='Corpus luteum (เริ่มฝ่อ)'; antrumR=0; endoH=30; endoLabel='Secretory phase';
+  } else {
+    phase='Late luteal'; phaseColor='#b07cff';
+    desc='โพรเจสเทอโรนต่ำลง • เตรียมเข้าสู่รอบใหม่';
+    info='<b>วัน '+d+': Late luteal</b><p class="small">corpus luteum กลายเป็น <b>corpus albicans</b> ฮอร์โมนต่ำ → ในอีกไม่กี่วันเยื่อบุมดลูกจะหลุดลอก → กลับสู่วันที่ 1</p>';
+    foll=15; follLabel='Corpus albicans'; antrumR=0; endoH=28; endoLabel='ใกล้หลุดลอก';
+  }
+  return {phase,phaseColor,desc,info,foll,follLabel,antrumR,endoH,endoLabel};
+}
+
+function renderCyclePhases(){
+  const ov=OVUL_DAY;
+  const x1=dayToX(1), x5=dayToX(5.5);
+  const xOvL=dayToX(ov-0.5), xOvR=dayToX(ov+0.5), xOv=dayToX(ov);
+  const xEnd=dayToX(CYCLE_LEN);
+  const w=(a,b)=>Math.max(0,b-a);
+  const mid=(a,b)=>(a+b)/2;
+  let h='';
+  h+=`<rect x="${x1}" y="20" width="${w(x1,x5)}" height="320" fill="#ff6b9d" opacity=".08"/>`;
+  h+=`<rect x="${x5}" y="20" width="${w(x5,xOvL)}" height="320" fill="#ffb454" opacity=".08"/>`;
+  h+=`<rect x="${xOvL}" y="20" width="${w(xOvL,xOvR)}" height="320" fill="#3ddc97" opacity=".18"/>`;
+  h+=`<rect x="${xOvR}" y="20" width="${w(xOvR,xEnd)}" height="320" fill="#b07cff" opacity=".08"/>`;
+  h+=`<text x="${mid(x1,x5)}" y="38" text-anchor="middle" fill="#ff6b9d" font-size="11" font-weight="700">Menstrual</text>`;
+  h+=`<text x="${mid(x1,x5)}" y="50" text-anchor="middle" fill="#ff6b9d" font-size="10">วัน 1–5</text>`;
+  h+=`<text x="${mid(x5,xOvL)}" y="38" text-anchor="middle" fill="#ffb454" font-size="11" font-weight="700">Follicular</text>`;
+  h+=`<text x="${mid(x5,xOvL)}" y="50" text-anchor="middle" fill="#ffb454" font-size="10">วัน 6–${ov-1}</text>`;
+  h+=`<text x="${mid(xOvR,xEnd)}" y="38" text-anchor="middle" fill="#b07cff" font-size="11" font-weight="700">Luteal</text>`;
+  h+=`<text x="${mid(xOvR,xEnd)}" y="50" text-anchor="middle" fill="#b07cff" font-size="10">วัน ${ov+1}–${CYCLE_LEN}</text>`;
+  document.getElementById('cyclePhases').innerHTML=h;
+  // day markers
+  let m='';
+  const ticks=[1,5,ov,ov+7,CYCLE_LEN].filter((v,i,a)=>v>=1 && v<=CYCLE_LEN && a.indexOf(v)===i);
+  ticks.forEach(t=>{
+    m+=`<text x="${dayToX(t)}" y="335" text-anchor="middle" fill="#c6b3dc" font-size="9">${t}</text>`;
+    m+=`<line x1="${dayToX(t)}" y1="320" x2="${dayToX(t)}" y2="324" stroke="#c6b3dc"/>`;
+  });
+  document.getElementById('cycleMarkers').innerHTML=m;
+  // ovulation marker
+  document.getElementById('ovulMark').setAttribute('x1',xOv);
+  document.getElementById('ovulMark').setAttribute('x2',xOv);
+  document.getElementById('ovulMarkLbl').setAttribute('x',xOv);
+}
+
+function renderCycleCurves(){
+  document.getElementById('curveFSH').setAttribute('d', buildCurve(fshLvl));
+  document.getElementById('curveLH').setAttribute('d', buildCurve(lhLvl));
+  document.getElementById('curveE').setAttribute('d', buildCurve(estLvl));
+  document.getElementById('curveP').setAttribute('d', buildCurve(progLvl));
+}
+
+function dateLabel(day){
+  if(day<=30) return day+' มิ.ย.';
+  if(day<=61) return (day-30)+' ก.ค.';
+  return (day-61)+' ส.ค.';
+}
+
+function applyCycleLen(len){
+  len=Math.max(21,Math.min(40,len|0));
+  CYCLE_LEN=len; OVUL_DAY=len-14;
+  document.getElementById('cycleLen').value=len;
+  document.getElementById('curLenLbl').textContent=len;
+  document.getElementById('ovulDayLbl').textContent=OVUL_DAY;
+  document.getElementById('fertWin').textContent=Math.max(1,OVUL_DAY-5)+'–'+(OVUL_DAY+1);
+  // ตัวอย่างคำนวณ (รอบเริ่ม 5 มิ.ย.)
+  document.getElementById('exLen').textContent=len;
+  document.getElementById('exOffset').textContent=OVUL_DAY-1;
+  document.getElementById('exOvul').textContent=dateLabel(5+OVUL_DAY-1);
+  document.getElementById('exNextPeriod').textContent=dateLabel(5+len);
+  const slider=document.getElementById('daySlider');
+  slider.max=len;
+  if(+slider.value>len) slider.value=len;
+  renderCyclePhases();
+  renderCycleCurves();
+  updateDay(slider.value);
+}
+
+const slider=document.getElementById('daySlider');
+function updateDay(d){
+  d=+d;
+  const s=dayState(d);
+  document.getElementById('dayNum').textContent=d;
+  const pill=document.getElementById('phasePill');
+  pill.textContent=s.phase;
+  pill.style.background='rgba(255,107,157,.15)';
+  pill.style.color=s.phaseColor;
+  pill.style.border='1px solid '+s.phaseColor;
+  document.getElementById('dayDesc').textContent=s.desc;
+  document.getElementById('dayInfo').innerHTML=s.info;
+  const x=dayToX(d);
+  document.getElementById('dayCursor').setAttribute('x1',x);
+  document.getElementById('dayCursor').setAttribute('x2',x);
+  document.getElementById('follicleCircle').setAttribute('r',s.foll);
+  document.getElementById('antrumCircle').setAttribute('r',s.antrumR);
+  const ov=OVUL_DAY;
+  if(d>ov && d<=CYCLE_LEN-2){
+    document.getElementById('follicleCircle').setAttribute('fill','#ffb454');
+    document.getElementById('follicleCircle').setAttribute('stroke','#ff8c42');
+    document.getElementById('oocyteCircle').setAttribute('fill','#ff6b35');
+  } else if(d>CYCLE_LEN-2){
+    document.getElementById('follicleCircle').setAttribute('fill','#5d4a6d');
+    document.getElementById('follicleCircle').setAttribute('stroke','#7a6a8d');
+    document.getElementById('oocyteCircle').setAttribute('fill','#5d4a6d');
+  } else {
+    document.getElementById('follicleCircle').setAttribute('fill','#ffd6e7');
+    document.getElementById('follicleCircle').setAttribute('stroke','#ff6b9d');
+    document.getElementById('oocyteCircle').setAttribute('fill','#ef476f');
+  }
+  document.getElementById('follicleLabel').textContent=s.follLabel;
+  const endo=document.getElementById('endoLayer');
+  endo.setAttribute('height',s.endoH);
+  endo.setAttribute('y',170-s.endoH);
+  document.getElementById('endoLabel').textContent=s.endoLabel;
+}
+slider.addEventListener('input',e=>updateDay(e.target.value));
+
+// cycle length controls
+document.getElementById('cycleLen').addEventListener('change',e=>applyCycleLen(+e.target.value));
+document.getElementById('cycleLen').addEventListener('input',e=>{
+  if(e.target.value.length>=2) applyCycleLen(+e.target.value);
+});
+document.querySelectorAll('[data-clen]').forEach(b=>{
+  b.onclick=()=>applyCycleLen(+b.dataset.clen);
+});
+
+let cycleTimer=null;
+document.getElementById('cyclePlay').onclick=function(){
+  if(cycleTimer){clearInterval(cycleTimer);cycleTimer=null;this.textContent='▶ เล่นทั้งรอบ';return;}
+  this.textContent='⏸ หยุด';
+  if(+slider.value>=CYCLE_LEN) slider.value=1;
+  cycleTimer=setInterval(()=>{
+    let v=+slider.value;
+    if(v>=CYCLE_LEN){clearInterval(cycleTimer);cycleTimer=null;document.getElementById('cyclePlay').textContent='▶ เล่นทั้งรอบ';return;}
+    slider.value=v+1; updateDay(slider.value);
+  },450);
+};
+document.getElementById('cycleReset').onclick=()=>{
+  if(cycleTimer){clearInterval(cycleTimer);cycleTimer=null;document.getElementById('cyclePlay').textContent='▶ เล่นทั้งรอบ';}
+  slider.value=1; updateDay(1);
+};
+document.getElementById('jumpOvul').onclick=()=>{
+  slider.value=OVUL_DAY; updateDay(OVUL_DAY);
+};
+
+applyCycleLen(28);
+
+/* ---------- TAB 5: fertilization animation ---------- */
+// ตำแหน่งศูนย์กลางของเซลล์ไข่
+const EGG_CX=560, EGG_CY=215;
+
+// สร้าง shape อสุจิที่ "มีหัวอยู่ทางขวา ทางที่ +x" → เมื่อ rotate ให้ +x ชี้ไปทางไข่ จะหันหัวเข้าไข่ถูกทาง
+function bgSpermSVG(scale,opacity){
+  return `
+    <path d="M-15 0 Q-32 -10 -50 0 T-90 0" fill="none" stroke="#ffb454" stroke-width="2.6" stroke-linecap="round" opacity="${opacity}"/>
+    <rect x="-15" y="-4" width="10" height="8" rx="2" fill="#3ddc97" opacity="${opacity}"/>
+    <ellipse cx="0" cy="0" rx="13" ry="9" fill="#4cc9f0" opacity="${opacity}"/>
+    <path d="M13 0 A13 9 0 0 0 0 -9 A6 7 0 0 1 13 -3 Z" fill="#7b61ff" opacity="${opacity*0.95}"/>
+  `;
+}
+
+// build corona radiata + cortical granules + background sperms
+(function(){
+  let html='';
+  const N=22;
+  for(let i=0;i<N;i++){
+    const ang=(i/N)*Math.PI*2;
+    const x=Math.cos(ang)*132, y=Math.sin(ang)*132;
+    html+=`<circle cx="${x}" cy="${y}" r="11" fill="#ff9ec2" stroke="#ff6b9d" stroke-width="1"/>
+           <circle cx="${x}" cy="${y}" r="4.5" fill="#7a3b5c"/>`;
+  }
+  document.getElementById('fertCorona').innerHTML=html;
+
+  let g='';
+  const M=28;
+  for(let i=0;i<M;i++){
+    const ang=(i/M)*Math.PI*2;
+    const x=Math.cos(ang)*92, y=Math.sin(ang)*92;
+    g+=`<circle class="cg" cx="${x}" cy="${y}" r="3" fill="#ffb454"/>`;
+  }
+  document.getElementById('fertGranules').innerHTML=g;
+
+  // อสุจิรอบข้าง — กระจายอยู่ทางซ้ายและรอบ ๆ ไข่ แล้ว rotate ให้หันหัวเข้าหาไข่ทุกตัว
+  const positions=[
+    {x:90,y:90,s:0.55,op:0.45},{x:60,y:300,s:0.6,op:0.5},
+    {x:160,y:110,s:0.5,op:0.4},{x:120,y:260,s:0.55,op:0.45},
+    {x:220,y:90,s:0.45,op:0.35},{x:200,y:310,s:0.5,op:0.4},
+    {x:280,y:140,s:0.4,op:0.32},{x:260,y:240,s:0.45,op:0.38},
+    {x:340,y:100,s:0.4,op:0.3},{x:330,y:310,s:0.4,op:0.32},
+    {x:400,y:130,s:0.38,op:0.28},{x:410,y:280,s:0.38,op:0.28},
+    {x:40,y:180,s:0.6,op:0.5},{x:170,y:200,s:0.5,op:0.42}
+  ];
+  let s='';
+  positions.forEach(p=>{
+    const ang=Math.atan2(EGG_CY-p.y,EGG_CX-p.x)*180/Math.PI;
+    s+=`<g transform="translate(${p.x},${p.y}) rotate(${ang}) scale(${p.s})">${bgSpermSVG(1,p.op)}</g>`;
+  });
+  document.getElementById('fertSperms').innerHTML=s;
+})();
+
+// ตำแหน่งของ hero sperm ในแต่ละขั้น
+function moveHero(x,y,scale){
+  const el=document.getElementById('fertHeroSperm');
+  el.style.transform=`translate(${x}px,${y}px) scale(${scale||1})`;
+}
+function setCallout(text){
+  const c=document.getElementById('fertCallout');
+  if(!text){c.style.display='none';return;}
+  c.style.display='block';
+  document.getElementById('calloutText').textContent=text;
+}
+function resetEgg(){
+  document.getElementById('fertMale').style.display='none';
+  document.getElementById('fertPB').style.display='none';
+  document.getElementById('fertFlash').style.display='none';
+  document.querySelectorAll('#fertGranules .cg').forEach(c=>{c.setAttribute('fill','#ffb454');c.setAttribute('r','3');});
+  document.getElementById('fertZona').setAttribute('stroke','#b07cff');
+  document.getElementById('fertZonaOuter').setAttribute('stroke','#b07cff');
+  document.getElementById('fertFemale').innerHTML=`
+    <circle cx="22" cy="-18" r="30" fill="#b07cff" opacity=".3"/>
+    <text x="22" y="-15" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">2° oocyte</text>
+    <text x="22" y="2" text-anchor="middle" fill="#fff" font-size="10">(Metaphase II)</text>`;
+}
+
+const FERT_STAGES=[
+  {
+    title:'1. อสุจิเดินทางมาถึงไข่',
+    desc:'อสุจิหลายล้านตัวเข้าสู่ท่อนำไข่ • <b>หางโบกพัด</b>ดันให้ว่ายไปข้างหน้าด้วย <b>ส่วนหัว</b>ที่มีอะโครโซมเป็นแนวนำ • secondary oocyte ที่ตกไข่ออกมาหยุดอยู่ที่ <b>metaphase II</b> รอการกระตุ้น',
+    apply: ()=>{
+      resetEgg();
+      moveHero(110,215,1);
+      setCallout('อสุจิว่ายเข้าหาไข่ — หัวนำ หางตาม');
+    }
+  },
+  {
+    title:'2. ทะลุ corona radiata',
+    desc:'อสุจิปล่อยเอนไซม์ <b>ไฮยาลูโรนิเดส (hyaluronidase)</b> จากอะโครโซมเพื่อย่อยกรดไฮยาลูโรนิกที่ยึดเซลล์ corona radiata เข้าด้วยกัน • อสุจิจึงเจาะผ่านชั้นเซลล์เข้าไปได้',
+    apply: ()=>{
+      resetEgg();
+      moveHero(390,215,1);
+      setCallout('Hyaluronidase ละลาย "กาว" ระหว่างเซลล์ corona radiata');
+    }
+  },
+  {
+    title:'3. Acrosome reaction & เจาะ zona pellucida',
+    desc:'อสุจิจับกับโปรตีน <b>ZP3</b> บน zona pellucida → เกิด <b>acrosome reaction</b> ปล่อยเอนไซม์ <b>อะโครซิน (acrosin)</b> ย่อย zona pellucida ทำให้เจาะผ่านเข้าไปถึงเยื่อหุ้มไข่',
+    apply: ()=>{
+      resetEgg();
+      moveHero(450,215,1);
+      // highlight zona briefly
+      document.getElementById('fertZona').setAttribute('stroke','#ffb454');
+      document.getElementById('fertZonaOuter').setAttribute('stroke','#ffb454');
+      setCallout('Acrosin ย่อย Zona pellucida — อสุจิเจาะเข้าไป');
+    }
+  },
+  {
+    title:'4. หลอมรวมเยื่อหุ้ม (Membrane fusion) + Cortical reaction',
+    desc:'เยื่อหุ้มอสุจิและเยื่อหุ้มไข่หลอมรวมกัน • <b>นิวเคลียสของอสุจิ</b>เข้าสู่ไซโตพลาซึมของไข่ • ทันใดนั้น <b>cortical granules</b> ปล่อยเอนไซม์ทำให้ zona pellucida แข็งขึ้น <b>กันอสุจิตัวอื่นเข้ามา</b> (block polyspermy)',
+    apply: ()=>{
+      resetEgg();
+      moveHero(530,215,0.7);
+      document.getElementById('fertFlash').style.display='block';
+      document.querySelectorAll('#fertGranules .cg').forEach(c=>{
+        c.setAttribute('fill','#ff6b6b');c.setAttribute('r','4');
+      });
+      document.getElementById('fertZona').setAttribute('stroke','#ff6b6b');
+      document.getElementById('fertZonaOuter').setAttribute('stroke','#ff6b6b');
+      setCallout('⚡ Cortical reaction — Zona pellucida แข็งตัว กันอสุจิตัวอื่น');
+    }
+  },
+  {
+    title:'5. ไมโอซิส II เสร็จสมบูรณ์',
+    desc:'การเข้ามาของอสุจิเป็นสัญญาณกระตุ้นให้ secondary oocyte แบ่ง <b>ไมโอซิส II</b> ต่อจนเสร็จ → ได้ <b>ovum</b> (ไข่สุก) + <b>2nd polar body</b> • ตอนนี้จึงมีนิวเคลียสครบ <b>n = 23</b> ทั้งฝั่งพ่อและแม่',
+    apply: ()=>{
+      moveHero(560,215,0.001);
+      document.getElementById('fertMale').style.display='block';
+      document.getElementById('fertPB').style.display='block';
+      document.getElementById('fertFlash').style.display='none';
+      document.querySelectorAll('#fertGranules .cg').forEach(c=>{c.setAttribute('fill','#ff8aaa');c.setAttribute('r','3');});
+      document.getElementById('fertZona').setAttribute('stroke','#b07cff');
+      document.getElementById('fertZonaOuter').setAttribute('stroke','#b07cff');
+      document.getElementById('fertFemale').innerHTML=`
+        <circle cx="22" cy="-18" r="22" fill="#ff6b9d" opacity=".55"/>
+        <text x="22" y="-15" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">♀ pronucleus</text>
+        <text x="22" y="0" text-anchor="middle" fill="#fff" font-size="9">(n = 23)</text>`;
+      setCallout('Ovum + 2nd polar body • นิวเคลียส 2 อันพร้อมจะรวมกัน');
+    }
+  },
+  {
+    title:'6. รวมโครโมโซม → Zygote (ไซโกต)',
+    desc:'นิวเคลียสฝั่งพ่อ (<b>male pronucleus</b>) และนิวเคลียสฝั่งแม่ (<b>female pronucleus</b>) เคลื่อนเข้าหากันและหลอมรวม → <b>ไซโกต</b> (2n = 46) เซลล์ตัวอ่อนเริ่มต้นที่จะแบ่งตัว (cleavage) ต่อไป ✨',
+    apply: ()=>{
+      moveHero(560,215,0.001);
+      document.getElementById('fertMale').style.display='none';
+      document.getElementById('fertPB').style.display='block';
+      document.getElementById('fertFemale').innerHTML=`
+        <circle cx="0" cy="0" r="34" fill="url(#zygoteGrad)" opacity=".95"/>
+        <text y="-2" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">ZYGOTE</text>
+        <text y="14" text-anchor="middle" fill="#fff" font-size="11">2n = 46</text>`;
+      setCallout('✨ Zygote เกิดแล้ว — เริ่มต้นชีวิตใหม่');
+    }
+  }
+];
+
+const fertDots=document.getElementById('fertDots');
+fertDots.innerHTML=FERT_STAGES.map((_,i)=>`<div class="step-dot" data-i="${i}"></div>`).join('');
+let fertStep=-1, fertTimer=null;
+function showFert(i){
+  fertStep=i;
+  FERT_STAGES[i].apply();
+  document.getElementById('fertInfo').innerHTML=`<h4>${FERT_STAGES[i].title}</h4><p>${FERT_STAGES[i].desc}</p>`;
+  document.querySelectorAll('#fertDots .step-dot').forEach((d,j)=>{
+    d.classList.toggle('on',j<=i);
+  });
+}
+document.getElementById('fertNext').onclick=()=>{
+  if(fertStep<FERT_STAGES.length-1) showFert(fertStep+1);
+};
+document.getElementById('fertPrev').onclick=()=>{
+  if(fertStep>0) showFert(fertStep-1);
+};
+document.getElementById('fertReset').onclick=()=>{
+  if(fertTimer){clearInterval(fertTimer);fertTimer=null;document.getElementById('fertPlay').textContent='▶ เล่นทั้งหมด';}
+  fertStep=-1;
+  moveHero(110,215,1);
+  resetEgg();
+  setCallout('');
+  document.querySelectorAll('#fertDots .step-dot').forEach(d=>d.classList.remove('on'));
+  document.getElementById('fertInfo').innerHTML='<h4>👆 กดปุ่ม "ขั้นถัดไป" เพื่อเริ่ม</h4><p>ติดตามขั้นตอนการปฏิสนธิตั้งแต่อสุจิว่ายเข้าหาไข่จนกลายเป็นเซลล์ตัวอ่อนเริ่มต้น (zygote)</p>';
+};
+document.getElementById('fertPlay').onclick=function(){
+  if(fertTimer){clearInterval(fertTimer);fertTimer=null;this.textContent='▶ เล่นทั้งหมด';return;}
+  if(fertStep>=FERT_STAGES.length-1){document.getElementById('fertReset').click();}
+  this.textContent='⏸ หยุด';
+  fertTimer=setInterval(()=>{
+    if(fertStep>=FERT_STAGES.length-1){
+      clearInterval(fertTimer);fertTimer=null;
+      document.getElementById('fertPlay').textContent='▶ เล่นทั้งหมด';return;
+    }
+    showFert(fertStep+1);
+  },2400);
+};
+
+/* ---------- TAB 7: quiz ---------- */
+const QUIZ=[
+ {q:'1. โอโอไซต์ระยะแรก (primary oocyte) ในรังไข่ของทารกหญิงหยุดอยู่ที่ระยะใดของไมโอซิส?',
+  o:['Prophase I','Metaphase I','Metaphase II','Anaphase II'],ans:0,
+  ex:'ถูกต้อง! Primary oocyte หยุดอยู่ที่ prophase I ตั้งแต่ก่อนคลอด รอจนถึงวัยเจริญพันธุ์จึงจะแบ่งต่อ'},
+ {q:'2. การสร้างเซลล์ไข่จากโอโอไซต์ระยะแรก 1 เซลล์ จะได้ไข่ที่ใช้งานได้กี่ใบ?',
+  o:['1 ใบ + 3 polar bodies','2 ใบ + 2 polar bodies','4 ใบ','1 ใบเท่านั้น'],ans:0,
+  ex:'ถูกต้อง! การแบ่งไซโตพลาซึมไม่เท่ากันทำให้ได้ ovum 1 ใบ และ polar body 3 ตัวที่จะสลายไป'},
+ {q:'3. ขณะตกไข่ เซลล์ที่ออกจากรังไข่อยู่ในระยะใดของไมโอซิส?',
+  o:['Primary oocyte (Prophase I)','Secondary oocyte (Metaphase II)','Ovum (เสร็จสิ้นไมโอซิสแล้ว)','Oogonium'],ans:1,
+  ex:'ถูกต้อง! ที่ตกไข่คือ secondary oocyte ที่หยุดอยู่ที่ metaphase II • จะแบ่งไมโอซิส II ต่อเมื่อมีอสุจิมาผสม'},
+ {q:'4. ฮอร์โมนใดที่หลั่งพุ่งสูง (surge) แล้วกระตุ้นให้เกิดการตกไข่?',
+  o:['FSH','LH','Estrogen','Progesterone'],ans:1,
+  ex:'ถูกต้อง! LH surge ที่ราววันที่ 13–14 ของรอบเดือน เป็นตัวกระตุ้นให้ฟอลลิเคิลแตกและปล่อยไข่ออกมา'},
+ {q:'5. หลังการตกไข่ ส่วนที่เหลือของฟอลลิเคิลกลายเป็นอะไร และสร้างฮอร์โมนใดเป็นหลัก?',
+  o:['Corpus albicans • เอสโทรเจน','Corpus luteum • โพรเจสเทอโรน','ฟอลลิเคิลใหม่ • FSH','Theca cell • LH'],ans:1,
+  ex:'ถูกต้อง! Corpus luteum สร้างโพรเจสเทอโรนเป็นหลัก ทำให้เยื่อบุมดลูกพร้อมรับการฝังตัวของตัวอ่อน'},
+ {q:'6. โครงสร้างใดของเซลล์ไข่ช่วยป้องกันการผสมพันธุ์โดยอสุจิหลายตัว (polyspermy)?',
+  o:['Corona radiata','Zona pellucida (ที่แข็งขึ้นหลังเจาะ)','Polar body','Antrum'],ans:1,
+  ex:'ถูกต้อง! เมื่ออสุจิตัวแรกเจาะเข้าได้ cortical granules ใต้เยื่อหุ้มจะปล่อยเอนไซม์ทำให้ zona pellucida แข็งขึ้น'},
+ {q:'7. ถ้าไม่มีการตั้งครรภ์ในรอบนั้น สิ่งใดเกิดขึ้นที่ทำให้ประจำเดือนมา?',
+  o:['FSH เพิ่มขึ้นอย่างเฉียบพลัน','Corpus luteum ฝ่อ → โพรเจสเทอโรนลดลง','LH surge ครั้งที่สอง','เอสโทรเจนสูงต่อเนื่อง'],ans:1,
+  ex:'ถูกต้อง! เมื่อ corpus luteum ฝ่อ โพรเจสเทอโรนและเอสโทรเจนลดลง → เยื่อบุมดลูกขาดเลือดเลี้ยงและหลุดลอก'},
+ {q:'8. ข้อใดเปรียบเทียบ spermatogenesis vs oogenesis ได้ถูกต้อง?',
+  o:['ทั้งคู่ได้เซลล์สืบพันธุ์ 4 เซลล์ที่ใช้งานได้','spermatogenesis ได้ 4 ตัว / oogenesis ได้ 1 ใบ (ที่ใช้งานได้)','oogenesis เกิดต่อเนื่องตลอดชีวิต','spermatogenesis ไม่ผ่านไมโอซิส'],ans:1,
+  ex:'ถูกต้อง! spermatogenesis ได้อสุจิ 4 ตัวจาก 1 primary spermatocyte แต่ oogenesis ได้ ovum เพียง 1 ใบ + polar body 3 ตัว (สลายไป)'}
+];
+const qa=document.getElementById('quizArea');
+qa.innerHTML=QUIZ.map((item,i)=>`
+  <div class="q" data-i="${i}">
+    <b>${item.q}</b>
+    <div class="opts">${item.o.map((o,j)=>`<div class="opt" data-j="${j}">${String.fromCharCode(97+j)}) ${o}</div>`).join('')}</div>
+    <div class="explain">${item.ex}</div>
+  </div>`).join('');
+let picks={};
+qa.querySelectorAll('.q').forEach(qd=>{
+  qd.querySelectorAll('.opt').forEach(op=>{
+    op.onclick=()=>{
+      qd.querySelectorAll('.opt').forEach(x=>x.style.outline='');
+      op.style.outline='2px solid var(--accent)';
+      picks[qd.dataset.i]=+op.dataset.j;
+    };
+  });
+});
+document.getElementById('checkQuiz').onclick=()=>{
+  let score=0;
+  QUIZ.forEach((item,i)=>{
+    const qd=qa.querySelector(`.q[data-i="${i}"]`);
+    qd.querySelectorAll('.opt').forEach(x=>x.classList.remove('correct','wrong'));
+    qd.querySelectorAll('.opt')[item.ans].classList.add('correct');
+    if(picks[i]!==undefined && picks[i]!==item.ans)
+      qd.querySelectorAll('.opt')[picks[i]].classList.add('wrong');
+    if(picks[i]===item.ans)score++;
+    qd.querySelector('.explain').classList.add('show');
+  });
+  document.getElementById('score').textContent=`คะแนน: ${score}/${QUIZ.length}`;
+};
+</script>
+</body>
+</html>
